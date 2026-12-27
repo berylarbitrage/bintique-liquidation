@@ -37,6 +37,7 @@ npm start
 3. 环境变量：`ADMIN_USER=admin`、`ADMIN_PASS=<强密码>`；`GOOGLE_MAPS_API_KEY=<Google Cloud API key，需开通 Geocoding API>`（地址验证要用，没设的话「验证」按钮会提示；也可以只设 `MAPBOX_TOKEN` 继续用 Mapbox）
    打印单据抬头的公司信息（可选，默认 Bintique Inc · 18 Congress Circle West, Roselle, IL 60172 · (708) 850-2703 · billing@bintique.com，和 pallet 一样）：`COMPANY_NAME`、`COMPANY_ADDRESS`、`COMPANY_PHONE`、`COMPANY_EMAIL`
    卡车收据文件存在 `/data/uploads`
+   会计对账系统 (primeanchorpoint.com) 同步发票用：`LIQUIDATION_API_KEY=<随机长密钥>`，两个网站填同一个值。没设就是关闭；对方只能读发票（`GET /api/ext/invoices`，请求头 `x-api-key`），不能改
 4. Deploy
 
 ## 绑定域名 liquidation.bintique.com
