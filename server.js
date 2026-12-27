@@ -586,6 +586,27 @@ app.delete('/api/invoices/:id', auth, adminOnly, (req, res) => {
   res.json({ ok: true });
 });
 
+// ---------- 对外只读接口: 会计对账系统 (primeanchorpoint.com) 拉全部发票 ----------
+// 要带 x-api-key, 和环境变量 LIQUIDATION_API_KEY 一致; 没设这个变量 = 接口关闭 (503)。只能读, 不能改
+app.get('/api/ext/invoices', (req, res) => {
+  const key = process.env.LIQUIDATION_API_KEY || '';
+  if (!key) return res.status(503).json({ error: 'external API not configured' });
+  const h = v => crypto.createHash('sha256').update(String(v || '')).digest();
+  if (!crypto.timingSafeEqual(h(req.headers['x-api-key']), h(key))) return res.status(401).json({ error: 'invalid api key' });
+  const set = getInvSettings();
+  const seller = k => ((set.companies || []).find(c => c.key === (k || set.default_company)) || {}).name || '';
+  const invoices = loadInvoices().map(i => ({
+    id: i.id, invoice_number: i.invoice_no, invoice_type: i.invoice_type, their_invoice_no: i.their_invoice_no || '',
+    entity_name: i.party_name || '', seller: i.invoice_type === 'sales' && !i.hide_header ? seller(i.seller_key) : '',
+    invoice_date: i.invoice_date || '', due_date: i.due_date || '', total_amount: i.total || 0,
+    status: i.status, payment_amount: i.paid_amount || 0, payment_date: i.paid_date || '', payment_method: i.payment_method || '', bank: i.bank || '',
+    notes: i.notes || '',
+    orders: i.orders.map(o => ({ order_no: o.order_no, title: o.title || '', quantity: o.quantity, load_type: o.load_type || '', unit_price: o.unit_price, discount: o.discount || 0, total: o.total })),
+  }));
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ count: invoices.length, invoices });
+});
+
 // ---------- 待结账 checkout groups ----------
 app.get('/api/checkout-groups', auth, (req, res) => res.json(db.prepare(`SELECT g.*,
     CASE g.group_type WHEN 'sales' THEN (SELECT name FROM customers WHERE id = g.party_id) ELSE (SELECT name FROM suppliers WHERE id = g.party_id) END AS party_name
