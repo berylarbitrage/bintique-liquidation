@@ -299,6 +299,8 @@ try { db.exec('ALTER TABLE truck_bills ADD COLUMN size TEXT'); } catch (e) {}
 // 发票抬头 (卖方公司) 每张发票自己选; 不显示抬头的发票打印时不出公司信息
 try { db.exec('ALTER TABLE invoices ADD COLUMN seller_key TEXT'); } catch (e) {}
 try { db.exec('ALTER TABLE invoices ADD COLUMN hide_header INTEGER DEFAULT 0'); } catch (e) {}
+// 要不要在会计对账系统 (Prime Accounting) 里显示, 每张发票自己选, 默认显示
+try { db.exec('ALTER TABLE invoices ADD COLUMN show_in_acct INTEGER DEFAULT 1'); } catch (e) {}
 // SO 打印的收款信息跟哪个公司 (空 = 跟发票 / 默认公司)
 try { db.exec('ALTER TABLE orders ADD COLUMN seller_key TEXT'); } catch (e) {}
 try { db.exec('ALTER TABLE orders ADD COLUMN hide_header INTEGER DEFAULT 0'); } catch (e) {}
@@ -556,8 +558,11 @@ app.put('/api/invoices/:id', auth, (req, res) => {
   const i = db.prepare('SELECT * FROM invoices WHERE id = ?').get(req.params.id);
   if (!i) return res.status(404).json({ error: 'Not found' });
   const b = req.body || {};
-  const v = { invoice_date: str(b.invoice_date), due_date: str(b.due_date), paid_amount: num(b.paid_amount), paid_date: str(b.paid_date),
-    payment_method: str(b.payment_method), bank: str(b.bank), their_invoice_no: str(b.their_invoice_no), notes: str(b.notes),
+  // 没传的字段保持原样 (只改抬头 / 只改开关时, 不能把日期、已付金额、备注清掉)
+  const keep = k => b[k] === undefined ? i[k] : str(b[k]);
+  const v = { invoice_date: keep('invoice_date'), due_date: keep('due_date'), paid_amount: b.paid_amount === undefined ? i.paid_amount : num(b.paid_amount), paid_date: keep('paid_date'),
+    payment_method: keep('payment_method'), bank: keep('bank'), their_invoice_no: keep('their_invoice_no'), notes: keep('notes'),
+    show_in_acct: b.show_in_acct === undefined ? i.show_in_acct : (b.show_in_acct ? 1 : 0),
     seller_key: b.seller_key === undefined ? i.seller_key : str(b.seller_key), hide_header: b.hide_header === undefined ? i.hide_header : (b.hide_header ? 1 : 0) };
   db.prepare(`UPDATE invoices SET ${Object.keys(v).map(k => k + ' = @' + k).join(',')} WHERE id = @id`).run({ ...v, id: i.id });
   // 付清 → 订单自动变已完成
@@ -595,7 +600,7 @@ app.get('/api/ext/invoices', (req, res) => {
   if (!crypto.timingSafeEqual(h(req.headers['x-api-key']), h(key))) return res.status(401).json({ error: 'invalid api key' });
   const set = getInvSettings();
   const seller = k => ((set.companies || []).find(c => c.key === (k || set.default_company)) || {}).name || '';
-  const invoices = loadInvoices().map(i => ({
+  const invoices = loadInvoices('WHERE COALESCE(i.show_in_acct, 1) = 1').map(i => ({
     id: i.id, invoice_number: i.invoice_no, invoice_type: i.invoice_type, their_invoice_no: i.their_invoice_no || '',
     entity_name: i.party_name || '', seller: i.invoice_type === 'sales' && !i.hide_header ? seller(i.seller_key) : '',
     invoice_date: i.invoice_date || '', due_date: i.due_date || '', total_amount: i.total || 0,

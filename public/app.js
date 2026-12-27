@@ -15,7 +15,7 @@ const I18N = {
     th_order: '订单号', th_supplier: '货源', th_customer: '买家', th_desc: '货物描述', th_qty: '数量', th_total: '金额', th_extra: '额外支出', th_truck: '卡车费', th_cost: '总成本',
     th_pickup_date: '提货日期', th_delivery_date: '送货日期', th_status: '状态', th_sold_to: '卖出 (SO)', th_profit: '毛利', th_margin: '毛利率', th_payment: '付款',
     th_po: '关联 PO', th_cost_share: '成本 (分摊)', th_fulfillment: '送货/自提', th_date: '日期', th_type: '类型',
-    th_invoice: '发票号', th_party_c: '客户', th_party_s: '货源', th_orders: '订单', th_inv_date: '发票日期', th_due: '到期日', th_paid: '已付', th_balance: '未付', th_pay_date: '付款日期', th_pay_method: '付款方式', th_receipt: '回执', th_actions: '操作',
+    th_invoice: '发票号', th_party_c: '客户', th_party_s: '货源', th_orders: '订单', th_inv_date: '发票日期', th_due: '到期日', th_paid: '已付', th_balance: '未付', th_pay_date: '付款日期', th_pay_method: '付款方式', th_receipt: '回执', th_acct: 'Prime 会计显示', th_actions: '操作',
     display_name: '名称', role: '角色', created: '创建时间', contact: '联系人', phone: '电话', email: '邮箱', notes: '备注', name: '名称',
     loads_bought: '买进拖数', loads_sold: '卖出拖数', total_spent: '采购总额', total_revenue: '销售总额',
     backup_title: '下载完整备份', backup_desc: '把所有资料 (货源、买家、PO/SO、发票、卡车) 导出成 JSON 文件。', download_backup: '下载备份',
@@ -57,7 +57,7 @@ const I18N = {
     th_order: 'Order #', th_supplier: 'Supplier', th_customer: 'Customer', th_desc: 'Description', th_qty: 'Qty', th_total: 'Amount', th_extra: 'Extra Expense', th_truck: 'Truck', th_cost: 'Total Cost',
     th_pickup_date: 'Pickup Date', th_delivery_date: 'Delivery Date', th_status: 'Status', th_sold_to: 'Sold (SO)', th_profit: 'Profit', th_margin: 'Margin', th_payment: 'Payment',
     th_po: 'Linked PO', th_cost_share: 'Cost (share)', th_fulfillment: 'Delivery/Pickup', th_date: 'Date', th_type: 'Type',
-    th_invoice: 'Invoice #', th_party_c: 'Customer', th_party_s: 'Supplier', th_orders: 'Orders', th_inv_date: 'Invoice Date', th_due: 'Due', th_paid: 'Paid', th_balance: 'Balance', th_pay_date: 'Paid Date', th_pay_method: 'Method', th_receipt: 'Receipt', th_actions: 'Actions',
+    th_invoice: 'Invoice #', th_party_c: 'Customer', th_party_s: 'Supplier', th_orders: 'Orders', th_inv_date: 'Invoice Date', th_due: 'Due', th_paid: 'Paid', th_balance: 'Balance', th_pay_date: 'Paid Date', th_pay_method: 'Method', th_receipt: 'Receipt', th_acct: 'In Prime Accounting', th_actions: 'Actions',
     display_name: 'Name', role: 'Role', created: 'Created', contact: 'Contact', phone: 'Phone', email: 'Email', notes: 'Notes', name: 'Name',
     loads_bought: 'Loads Bought', loads_sold: 'Loads Sold', total_spent: 'Total Spent', total_revenue: 'Total Revenue',
     backup_title: 'Download a full backup', backup_desc: 'Exports everything (suppliers, customers, PO/SO, invoices, trucks) as JSON.', download_backup: 'Download Backup',
@@ -550,10 +550,10 @@ function invRows(type) {
 function renderInvoices(type) {
   const p = type === 'sales' ? 'si' : 'pi', isS = type === 'sales';
   thead(p + '-thead', [{ t: 'th_invoice', key: 'no' }, { t: isS ? 'th_party_c' : 'th_party_s', key: 'party' }, { t: 'th_orders' }, { t: 'th_inv_date', key: 'date' }, { t: 'th_due', key: 'due' },
-    { t: 'th_total', key: 'total', num: 1 }, { t: 'th_paid', num: 1 }, { t: 'th_balance', key: 'bal', num: 1 }, { t: 'th_status', key: 'status' }, { t: 'th_pay_date' }, { t: isS ? 'bank_s' : 'bank_p' }, { t: 'th_receipt' }, { t: 'th_actions' }],
+    { t: 'th_total', key: 'total', num: 1 }, { t: 'th_paid', num: 1 }, { t: 'th_balance', key: 'bal', num: 1 }, { t: 'th_status', key: 'status' }, { t: 'th_pay_date' }, { t: isS ? 'bank_s' : 'bank_p' }, { t: 'th_receipt' }, { t: 'th_acct', key: 'acct' }, { t: 'th_actions' }],
     p, isS ? 'renderSI' : 'renderPI');
   if (!sortState[p]) sortState[p] = { key: 'date', dir: -1 };
-  const rows = applySort(p, invRows(type), { no: i => i.invoice_no, party: i => (i.party_name || '').toLowerCase(), date: i => i.invoice_date || '', due: i => i.due_date || '', total: i => +i.total, bal: invBalance, status: i => i.status });
+  const rows = applySort(p, invRows(type), { no: i => i.invoice_no, party: i => (i.party_name || '').toLowerCase(), date: i => i.invoice_date || '', due: i => i.due_date || '', total: i => +i.total, bal: invBalance, status: i => i.status, acct: i => +i.show_in_acct });
   const tot = rows.reduce((a, i) => a + (+i.total || 0), 0), bal = rows.reduce((a, i) => a + invBalance(i), 0);
   $(p + '-stats').innerHTML = chip('#', rows.length) + chip(t('th_total'), money0(tot)) + chip(t('th_balance'), `<span class="${bal > 0 ? 'neg' : ''}">${money0(bal)}</span>`);
   const overdue = i => i.status !== 'paid' && i.due_date && i.due_date < today();
@@ -564,8 +564,18 @@ function renderInvoices(type) {
     <td class="num" style="font-weight:700">${money(i.total)}</td><td class="num">${money(i.paid_amount)}</td><td class="num ${invBalance(i) > 0 ? 'neg' : ''}">${money(invBalance(i))}</td>
     <td>${payBadge(i.status)}</td><td>${esc(i.paid_date || '')}</td><td>${esc([i.bank, i.payment_method].filter(Boolean).join(' · '))}</td>
     <td>${i.receipts.length ? i.receipts.map((f, n) => `<a href="/api/files/${encodeURIComponent(f)}" target="_blank" onclick="event.stopPropagation()" class="chip">&#128206; ${n + 1}</a>`).join(' ') : '—'}</td>
+    <td onclick="event.stopPropagation()"><label style="display:inline-flex;gap:5px;align-items:center;cursor:pointer;white-space:nowrap" title="${zh('勾上 = 会计对账页的「清货账单」里显示这张发票', 'Checked = this invoice shows in Prime Accounting')}"><input type="checkbox" ${+i.show_in_acct ? 'checked' : ''} onchange="setInvAcct(${i.id},this)"/> ${+i.show_in_acct ? zh('显示', 'Shown') : zh('不显示', 'Hidden')}</label></td>
     <td onclick="event.stopPropagation()"><button class="btn btn-out btn-sm" onclick="printInvoice(${i.id})">${t('print')}</button></td></tr>`).join('')
-    : `<tr class="empty-row"><td colspan="13">${t('no_data')}</td></tr>`;
+    : `<tr class="empty-row"><td colspan="14">${t('no_data')}</td></tr>`;
+}
+// 要不要在会计对账系统里显示
+async function setInvAcct(id, el) {
+  el.disabled = true;
+  try {
+    const r = await api('/api/invoices/' + id, { method: 'PUT', body: { show_in_acct: el.checked } });
+    const i = INVOICES.find(x => x.id === id); i.show_in_acct = r.show_in_acct;
+    toast(t('saved')); renderInvoices(i.invoice_type);
+  } catch (e) { el.checked = !el.checked; el.disabled = false; toast(e.message, 'error'); }
 }
 const renderSI = () => renderInvoices('sales'), renderPI = () => renderInvoices('purchase');
 function openInvoiceModal(id) {
